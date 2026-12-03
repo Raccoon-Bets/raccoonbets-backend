@@ -15,22 +15,30 @@ concurrency:
   group: deploy-backend
   cancel-in-progress: true
 
-env:
-  FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+permissions:
+  contents: read
 
 jobs:
   deploy:
     name: Deploy to Fly.io
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.head_sha == github.sha) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
         with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           fetch-depth: 0
       - name: Set up flyctl
         uses: superfly/flyctl-actions/setup-flyctl@1.6
       - name: Deploy to Fly.io
         run: flyctl deploy --remote-only
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
       - name: Create Sentry release
         uses: getsentry/action-release@v3.9.1
         env:
@@ -39,4 +47,5 @@ jobs:
           SENTRY_PROJECT: raccoonbets-backend
         with:
           environment: production
+          release: ${{ github.event.workflow_run.head_sha || github.sha }}
           ignore_missing: true
