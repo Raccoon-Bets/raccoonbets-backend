@@ -31,6 +31,10 @@ Rack::Attack.throttle("verify-account/ip", limit: 10, period: 1.hour) do |req|
   req.ip if req.path == "/verify-account" && req.post?
 end
 
+Rack::Attack.throttle("verify-account-resend/ip", limit: 3, period: 1.hour) do |req|
+  req.ip if req.path == "/verify-account-resend" && req.post?
+end
+
 # Each email-change request checks the current password and mails an address
 # of the caller's choosing.
 Rack::Attack.throttle("change-login/ip", limit: 10, period: 1.hour) do |req|

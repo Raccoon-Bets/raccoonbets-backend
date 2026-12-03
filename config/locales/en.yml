@@ -230,12 +230,12 @@ en:
     shared:
       paste_url: "Or copy and paste this URL into your browser:"
     verify_account:
-      subject: Verify your Raccoon Bets account
-      heading: Verify your Raccoon Bets account
-      intro: "Welcome to Raccoon Bets! Click the button below to verify your account:"
-      button: Verify your account
+      subject: Confirm your email and choose a Raccoon Bets password
+      heading: Confirm your email and choose a password
+      intro: "Welcome to Raccoon Bets! Click the button below to confirm this email address and choose a password for your account:"
+      button: Confirm email and choose password
       ignore: If you didn’t sign up, ignore this email.
-      text_intro: "Verify your Raccoon Bets account by visiting:"
+      text_intro: "Confirm your email address and choose a password for your Raccoon Bets account by visiting:"
     verify_login_change:
       subject: Confirm your new Raccoon Bets email
       heading: Confirm your new Raccoon Bets email

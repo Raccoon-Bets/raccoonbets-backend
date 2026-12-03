@@ -8,7 +8,7 @@ RSpec.describe "/verify-account" do
 
   def signup
     post "/signup",
-         params: {login: email, password:, name: "Verify Me"},
+         params: {login: email, name: "Verify Me"},
          as:     :json
   end
 
@@ -27,13 +27,14 @@ RSpec.describe "/verify-account" do
   end
 
   describe "POST /signup" do
-    it "creates an unverified user and a verification key, with no JWT in the response" do
+    it "creates an unverified, passwordless user and a verification key, with no JWT in the response" do
       expect { signup }.to change(User, :count).by(1).
           and change(self, :verification_key_count).by(1)
 
       expect(response).to have_http_status(:success)
       user = User.find_by!(email: email)
       expect(user.status_id).to eq(1)
+      expect(user.password_hash).to be_nil
 
       expect(response.headers["Authorization"]).to be_blank
       expect(response.headers["Refresh-Token"]).to be_blank
@@ -43,7 +44,7 @@ RSpec.describe "/verify-account" do
 
       mail = ActionMailer::Base.deliveries.last
       expect(mail).to be_present
-      expect(mail.subject).to eq("Verify your Raccoon Bets account")
+      expect(mail.subject).to eq("Confirm your email and choose a Raccoon Bets password")
       expect(mail.text_part.body.decoded).to include("/verify-account?key=")
       expect(mail.html_part.body.decoded).to include("/verify-account?key=")
     end
@@ -61,7 +62,7 @@ RSpec.describe "/verify-account" do
 
     def signup_from(origin)
       post "/signup",
-           params:  {login: email, password:, name: "Verify Me"},
+           params:  {login: email, name: "Verify Me"},
            headers: {"Origin" => origin},
            as:      :json
     end
@@ -85,10 +86,8 @@ RSpec.describe "/verify-account" do
   end
 
   describe "POST /login (unverified)" do
-    it "rejects the login with the Rodauth unverified-account error" do
-      signup
-      user = User.find_by!(email: email)
-      expect(user.status_id).to eq(1)
+    it "rejects the login with the Rodauth unverified-account error even when a password hash exists" do
+      create(:user, :unverified, email:, password:)
 
       post "/login",
            params: {login: email, password:},
@@ -102,33 +101,70 @@ RSpec.describe "/verify-account" do
 
   describe "POST /verify-account" do
     let(:user) { User.find_by!(email: email) }
+    let(:chosen_password) { "chosen-pass-1" }
 
     before(:each) { signup }
 
-    it "verifies the account and removes the verification key" do
-      post "/verify-account", params: {key: token_from_last_email}, as: :json
+    def verify(key: token_from_last_email, password: chosen_password)
+      post "/verify-account", params: {key:, password:}, as: :json
+    end
+
+    it "verifies the account, removes the verification key, and logs the user in" do
+      verify
 
       expect(response).to have_http_status(:success)
       expect(user.reload.status_id).to eq(2)
       expect(verification_keys.count).to eq(0)
+      body = response.parsed_body
+      expect(body["access_token"]).to be_present
+      expect(body["refresh_token"]).to be_present
+      expect(body["email"]).to eq(email)
+      expect(body["has_password"]).to be(true)
+      expect(response.headers["Authorization"]).to be_present
+    end
+
+    it "rejects a password that is too short and leaves the account unverified" do
+      verify(password: "short")
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(user.reload.status_id).to eq(1)
     end
 
     it "rejects an invalid key" do
-      post "/verify-account", params: {key: "bogus"}, as: :json
+      verify(key: "bogus")
       expect(response).to have_http_status(:unauthorized)
       expect(user.reload.status_id).to eq(1)
     end
 
-    it "allows login after verification with a JWT" do
-      post "/verify-account", params: {key: token_from_last_email}, as: :json
-      expect(response).to have_http_status(:success)
+    it "replaces a password hash the unverified account already held" do
+      user.update!(password: "attacker-chosen")
+      verify
 
-      post "/login", params: {login: email, password:}, as: :json
+      post "/login", params: {login: email, password: "attacker-chosen"}, as: :json
+      expect(response).to have_http_status(:unauthorized)
+
+      post "/login", params: {login: email, password: chosen_password}, as: :json
       expect(response).to have_http_status(:success)
-      body = response.parsed_body
-      expect(body["access_token"]).to be_present
-      expect(body["refresh_token"]).to be_present
-      expect(response.headers["Authorization"]).to be_present
+      expect(response.parsed_body["access_token"]).to be_present
+    end
+  end
+
+  describe "POST /verify-account-resend" do
+    before(:each) do
+      allow(TurnstileVerifier).to receive(:verify).
+          and_return(TurnstileVerifier::Result.new(success?: false, error_codes: %w[invalid-input-response]))
+      allow(Rails).to receive(:env).and_return(ActiveSupport::StringInquirer.new("cypress"))
+    end
+
+    it "requires Turnstile before looking up the account" do
+      create(:user, :unverified, email:)
+      ActionMailer::Base.deliveries.clear
+
+      post "/verify-account-resend", params: {login: email, turnstile_token: "bad"}, as: :json
+
+      expect(response).to have_http_status(:bad_request)
+      expect(response.parsed_body["error"]).to eq("captcha verification failed")
+      expect(ActionMailer::Base.deliveries).to be_empty
     end
   end
 end

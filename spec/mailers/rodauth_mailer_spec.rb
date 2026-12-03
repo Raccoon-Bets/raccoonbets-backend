@@ -34,7 +34,7 @@ RSpec.describe RodauthMailer do
   describe "#verify_account" do
     let(:mail) { described_class.verify_account(email, link) }
 
-    it_behaves_like "a multipart email", "Verify your Raccoon Bets account"
+    it_behaves_like "a multipart email", "Confirm your email and choose a Raccoon Bets password"
   end
 
   describe "#verify_login_change" do

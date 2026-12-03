@@ -11,7 +11,7 @@ RSpec.describe "Rack::Attack throttling" do
   it "throttles POST /signup after 3 requests per hour from the same IP" do
     4.times do |i|
       post "/signup",
-           params:  {login: "rate#{i}@example.com", password: "securepass", name: "Rate #{i}"},
+           params:  {login: "rate#{i}@example.com", name: "Rate #{i}"},
            headers: {"REMOTE_ADDR" => "1.2.3.4"},
            as:      :json
     end

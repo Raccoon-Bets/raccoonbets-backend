@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "POST /signup with Turnstile" do
-  let(:params) { {login: "tsig@example.com", password: "securepass", name: "Tee", turnstile_token: "tok"} }
+  let(:params) { {login: "tsig@example.com", name: "Tee", turnstile_token: "tok"} }
 
   context "when Turnstile verification succeeds" do
     before(:each) do
@@ -44,7 +44,7 @@ RSpec.describe "POST /signup with Turnstile" do
     # enumeration oracle for known accounts.
     it "rejects with captcha error before Rodauth's already-taken check runs" do
       existing = create :user
-      dup_params = {login: existing.email, password: "securepass", name: "Dup", turnstile_token: "bad"}
+      dup_params = {login: existing.email, name: "Dup", turnstile_token: "bad"}
       post "/signup", params: dup_params, as: :json
       expect(response).to have_http_status(:bad_request)
       expect(response.parsed_body["error"]).to eq("captcha verification failed")

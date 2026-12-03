@@ -315,6 +315,10 @@ class RodauthApp < Rodauth::Rails::App
       instance_exec(&require_turnstile) if request.post?
     end
 
+    before_verify_account_resend_route do
+      instance_exec(&require_turnstile) if request.post?
+    end
+
     # ── Account creation ──────────────────────────────────────────────────
 
     before_create_account do
@@ -325,23 +329,39 @@ class RodauthApp < Rodauth::Rails::App
       account[:updated_at] = Time.current
     end
 
+    # Adds the logged-in user's profile data to the JSON response, for the
+    # SPA to seed its state from a login or a verification.
+    add_profile_to_response = -> do
+      user = User.find(account_id)
+      json_response["name"] = user.name
+      json_response["email"] = user.email
+      json_response["has_password"] = user.password_hash.present?
+      json_response["passkeys"] = user.webauthn_keys.order(:last_use).map do |k|
+        {"id" => k.webauthn_id, "label" => k.label, "last_used_at" => k.last_use}
+      end
+    end
+
     # :verify_account suppresses autologin until the account is verified.
     create_account_autologin? false
-    # Password is captured at signup, not at verification time.
-    verify_account_set_password? false
 
+    # Signup takes no password (Rodauth's verify_account_set_password?): whoever
+    # controls the inbox chooses one when verifying, replacing any hash an
+    # unverified account already holds, and is logged in.
+    #
     # Verifying an account rotates its verification key rather than dropping it,
     # leaving a live token behind for every verified user. Nothing can resend or
     # redeem the key once the account is open, so discard it — the same thing
     # rodauth-omniauth does when a social login verifies an account.
-    after_verify_account { remove_verify_account_key }
+    after_verify_account do
+      remove_verify_account_key
+      instance_exec(&add_profile_to_response)
+    end
 
     # ── Account closure ───────────────────────────────────────────────────
 
     delete_account_on_close? true
 
     # ── Response customization ────────────────────────────────────────────
-    # Add user profile data to the login response.
 
     after_login do
       if omniauth_auth
@@ -355,13 +375,7 @@ class RodauthApp < Rodauth::Rails::App
         )
         redirect "#{instance_exec(&oauth_frontend_origin)}/oauth/callback##{query}"
       else
-        user = User.find(account_id)
-        json_response["name"] = user.name
-        json_response["email"] = user.email
-        json_response["has_password"] = user.password_hash.present?
-        json_response["passkeys"] = user.webauthn_keys.order(:last_use).map do |k|
-          {"id" => k.webauthn_id, "label" => k.label, "last_used_at" => k.last_use}
-        end
+        instance_exec(&add_profile_to_response)
       end
     end
 
