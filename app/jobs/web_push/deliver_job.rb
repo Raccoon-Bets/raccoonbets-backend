@@ -14,16 +14,18 @@ module WebPush
       return if subscription.nil?
 
       ::WebPush.payload_send(
-        message:  payload.to_json,
-        endpoint: subscription.endpoint,
-        p256dh:   subscription.p256dh_key,
-        auth:     subscription.auth_key,
-        vapid:    {
+        message:      payload.to_json,
+        endpoint:     subscription.endpoint,
+        p256dh:       subscription.p256dh_key,
+        auth:         subscription.auth_key,
+        vapid:        {
             subject:     Rails.application.credentials.dig(:vapid, :subject),
             public_key:  Rails.application.credentials.dig(:vapid, :public_key),
             private_key: Rails.application.credentials.dig(:vapid, :private_key)
         },
-        ttl:      24 * 60 * 60
+        ttl:          24 * 60 * 60,
+        open_timeout: 5,
+        read_timeout: 10
       )
     rescue ::WebPush::ExpiredSubscription, ::WebPush::InvalidSubscription
       subscription&.destroy

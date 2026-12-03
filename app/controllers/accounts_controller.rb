@@ -30,8 +30,11 @@ class AccountsController < ApplicationController
 
   # DELETE /account
   def destroy
-    current_user.destroy
-    head :no_content
+    if current_user.destroy
+      head :no_content
+    else
+      render json: {error: I18n.t("accounts.errors.has_history")}, status: :unprocessable_content
+    end
   end
 
   private

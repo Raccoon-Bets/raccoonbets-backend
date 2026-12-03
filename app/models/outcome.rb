@@ -22,11 +22,15 @@
 # | `position` | The outcome's display order, unique within the market.   |
 
 class Outcome < ApplicationRecord
+  # The longest an outcome name may be.
+  MAX_NAME_LENGTH = 100
+
   belongs_to :market, inverse_of: :outcomes
   has_many :positions, dependent: :destroy
 
   validates :name,
             presence:   true,
+            length:     {maximum: MAX_NAME_LENGTH},
             uniqueness: {scope: :market_id}
   validates :position,
             presence:     true,

@@ -33,7 +33,10 @@ class Groups::Participation
     market = @group.markets.new(attributes)
     market.creator = @membership
     market.oracle_id ||= @membership.id
-    Array(outcomes).each_with_index { |name, position| market.outcomes.build(name: name.to_s, position:) }
+    # One outcome past the cap is enough for validation to reject the market.
+    Array(outcomes).first(Market::MAX_OUTCOMES + 1).each_with_index do |name, position|
+      market.outcomes.build(name: name.to_s, position:)
+    end
     if market.save
       GroupChannel.broadcast_event @group, :market_created, market_id: market.id
       Notifications::DispatchJob.perform_later(event: "market_created", record_id: market.id)
@@ -42,7 +45,8 @@ class Groups::Participation
   end
 
   # Edits an open market as its creator or a group admin. Every other position
-  # holder is emailed about changes to the {NOTIFIED_EDIT_FIELDS}.
+  # holder is emailed about changes to the {NOTIFIED_EDIT_FIELDS}. A `locks_at`
+  # that has already passed cannot be changed.
   #
   # @param market_id [Integer] The market's ID within the group.
   # @param attributes [Hash] Market attributes (`title`, `description`,

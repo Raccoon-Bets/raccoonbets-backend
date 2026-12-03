@@ -77,12 +77,14 @@ en:
           attributes:
             outcomes:
               too_few: must include at least two outcomes
+              too_many: must include at most %{count} outcomes
               duplicate_names: must not repeat outcome names
             oracle:
               not_a_member: must be an active member of this group
             creator:
               not_a_member: must be a member of this group
             locks_at:
+              already_passed: cannot be changed once trading has closed
               must_be_future: must be in the future
               not_for_open_ended: is not allowed for an open-ended market
         position:
@@ -114,6 +116,9 @@ en:
               invalid: must be 1–20 letters or numbers, with no spaces or symbols
             cashapp_cashtag:
               invalid: must be up to 20 letters, numbers, hyphens, or underscores, and include at least one letter
+  accounts:
+    errors:
+      has_history: Your account can’t be deleted while you have betting, ledger, or settlement history in a group.
   application_controller:
     errors:
       internal_server_error: An internal error has occurred.

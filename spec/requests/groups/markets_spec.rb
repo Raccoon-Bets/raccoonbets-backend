@@ -161,6 +161,22 @@ RSpec.describe "/groups/:group_id/markets" do
       expect(response).to have_http_status(:unprocessable_content)
     end
 
+    it "rejects moving a deadline that has already passed but allows other edits" do
+      mine = create(:market, group:, creator: membership, oracle: membership)
+      mine.update_column(:locks_at, 1.hour.ago) # rubocop:disable Rails/SkipsModelValidations
+      sign_in member
+      patch "/groups/#{group.to_param}/markets/#{mine.id}.json",
+            params: {market: {locks_at: 1.day.from_now}}
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body["errors"]).to have_key("locks_at")
+      expect(mine.reload.locks_at).to be_past
+
+      patch "/groups/#{group.to_param}/markets/#{mine.id}.json",
+            params: {market: {title: "Clarified?"}}
+      expect(response).to be_successful
+    end
+
     it "lets the creator edit the title while open" do
       mine = create(:market, group:, creator: membership, oracle: membership)
       sign_in member

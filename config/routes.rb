@@ -1,17 +1,22 @@
 # frozen_string_literal: true
 
 Rails.application.routes.draw do
-  match "/mcp", to: "mcp/server#handle", via: %i[get post delete]
+  # Protocol endpoints take no format suffix, so the literal paths in
+  # config/initializers/rack_attack.rb are the only ones that reach them.
+  scope format: false do
+    match "/mcp", to: "mcp/server#handle", via: %i[get post delete]
 
-  get "/.well-known/oauth-authorization-server", to: "oauth/metadata#show"
-  get "/.well-known/oauth-protected-resource/mcp", to: "oauth/metadata#resource"
-  get "/.well-known/oauth-protected-resource", to: "oauth/metadata#resource"
-  get "/oauth/authorize", to: "oauth/authorizations#create"
-  post "/oauth/register", to: "oauth/registrations#create"
-  post "/oauth/token", to: "oauth/tokens#create"
-  post "/oauth/revoke", to: "oauth/tokens#revoke"
-  get "/oauth/requests/:id", to: "oauth/requests#show"
-  post "/oauth/requests/:id/decision", to: "oauth/requests#decision"
+    get "/.well-known/oauth-authorization-server", to: "oauth/metadata#show"
+    get "/.well-known/oauth-protected-resource/mcp", to: "oauth/metadata#resource"
+    get "/.well-known/oauth-protected-resource", to: "oauth/metadata#resource"
+    get "/oauth/authorize", to: "oauth/authorizations#create"
+    post "/oauth/register", to: "oauth/registrations#create"
+    post "/oauth/token", to: "oauth/tokens#create"
+    post "/oauth/revoke", to: "oauth/tokens#revoke"
+    get "/oauth/requests/:id", to: "oauth/requests#show"
+    post "/oauth/requests/:id/decision", to: "oauth/requests#decision"
+  end
+
   resources :mcp_connections, path: "account/mcp_connections", only: %i[index destroy], controller: "mcp/connections"
   # ── Rodauth handles: ────────────────────────────────────────────────
   # POST /login          — authenticate with email/password
@@ -40,8 +45,10 @@ Rails.application.routes.draw do
                         param: :webauthn_id
 
   # ── Web Push subscriptions (current user's browsers) ─────────────────
-  post "account/push_subscriptions"   => "push_subscriptions#create"
-  delete "account/push_subscriptions" => "push_subscriptions#destroy"
+  scope format: false do
+    post "account/push_subscriptions"   => "push_subscriptions#create"
+    delete "account/push_subscriptions" => "push_subscriptions#destroy"
+  end
 
   # ── Groups ──────────────────────────────────────────────────────────
   # `:group_id` is the group's subdomain slug throughout.

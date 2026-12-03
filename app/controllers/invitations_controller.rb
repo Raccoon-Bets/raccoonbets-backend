@@ -32,12 +32,19 @@ class InvitationsController < ApplicationController
   # * `POST /invitations/:token/accept.json`
 
   def accept
-    return render_gone unless @invitation.pending? || already_member?
+    @group = @invitation.group
+    if already_member?
+      @membership = membership_for_current_user
+      return respond_with(@group)
+    end
 
-    newly_joined = !already_member?
-    @membership  = find_or_activate_membership
-    @group       = @invitation.group
-    GroupChannel.broadcast_event @group, :member_joined if newly_joined
+    @invitation.with_lock do
+      return render_gone unless @invitation.pending?
+
+      @membership = activate_membership
+      @invitation.update!(accepted_at: Time.current)
+    end
+    GroupChannel.broadcast_event @group, :member_joined
     respond_with @group
   end
 
@@ -55,15 +62,9 @@ class InvitationsController < ApplicationController
     @membership_for_current_user = @invitation.group.memberships.find_by(user: current_user)
   end
 
-  def find_or_activate_membership
-    membership = membership_for_current_user ||
-      @invitation.group.memberships.new(user: current_user, role: @invitation.role)
-    Invitation.transaction do
-      unless membership.persisted? && membership.active?
-        membership.update!(status: :active, role: @invitation.role, invited_by: @invitation.inviter)
-      end
-      @invitation.update!(accepted_at: Time.current) unless @invitation.accepted?
-    end
+  def activate_membership
+    membership = membership_for_current_user || @invitation.group.memberships.new(user: current_user)
+    membership.update!(status: :active, role: @invitation.role, invited_by: @invitation.inviter)
     membership
   end
 

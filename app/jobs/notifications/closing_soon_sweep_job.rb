@@ -1,9 +1,10 @@
 # frozen_string_literal: true
 
 module Notifications
-  # Safety net for {ClosingSoonNotifyJob}. Runs daily and re-enqueues the notice
-  # for every open, un-notified market whose lock time falls within {HORIZON},
-  # so a per-market job lost from the queue (e.g. a Redis flush) is restored well
+  # Runs daily and enqueues {ClosingSoonNotifyJob} for every open, un-notified
+  # market whose lock time falls within {HORIZON}. This schedules notices for
+  # markets that lock too far out for {Market} to schedule directly, and
+  # restores any per-market job lost from the queue (e.g. a Redis flush) well
   # before it is due. Duplicate enqueues are harmless — the notify job is
   # idempotent.
   class ClosingSoonSweepJob < ApplicationJob

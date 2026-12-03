@@ -66,7 +66,7 @@ class Groups::MarketsController < ApplicationController
   #
   # |           |                                                                                                              |
   # |:----------|:-----------------------------------------------------------------------------------------------------------|
-  # | `:market` | Parameterized Market attributes (`title`, `description`, optional `oracle_id` and `kind`; `locks_at` is required for a `scheduled` market and omitted for an `open_ended` one) plus `outcomes`, an array of at least two outcome names. |
+  # | `:market` | Parameterized Market attributes (`title`, `description`, optional `oracle_id` and `kind`; `locks_at` is required for a `scheduled` market and omitted for an `open_ended` one) plus `outcomes`, an array of two to {Market::MAX_OUTCOMES} outcome names. |
 
   def create
     @market = Groups::Participation.new(current_membership).create_market(market_params, outcomes: outcome_names)
@@ -75,7 +75,8 @@ class Groups::MarketsController < ApplicationController
   end
 
   # Updates a market's `title`, `description`, and `locks_at`. Creator or
-  # group admin, while the market is open. When the market has positions,
+  # group admin, while the market is open; `locks_at` cannot change once it has
+  # passed. When the market has positions,
   # every other position holder is emailed a summary of what changed.
   #
   # Routes

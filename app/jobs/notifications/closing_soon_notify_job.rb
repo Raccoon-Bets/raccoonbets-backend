@@ -3,7 +3,8 @@
 module Notifications
   # Notifies on a single market that is about to lock. Scheduled at
   # `locks_at - Market::CLOSING_SOON_WINDOW` when the market's lock time is set
-  # (see {Market#schedule_closing_soon_notification}) and re-enqueued by
+  # within {ClosingSoonSweepJob::HORIZON} (see
+  # {Market#schedule_closing_soon_notification}) and otherwise enqueued by
   # {ClosingSoonSweepJob}. Idempotent: it re-checks the market at run time, so a
   # stale (postponed market) or duplicate (re-swept) enqueue simply no-ops.
   class ClosingSoonNotifyJob < ApplicationJob

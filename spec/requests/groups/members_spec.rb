@@ -84,7 +84,9 @@ RSpec.describe "/groups/:group_id/members" do
 
     it "lets an admin remove a member" do
       sign_in admin
-      delete "/groups/#{group.to_param}/members/#{member_membership.id}.json"
+      expect do
+        delete "/groups/#{group.to_param}/members/#{member_membership.id}.json"
+      end.to have_broadcasted_to("action_cable/#{member.to_gid_param}")
 
       expect(response).to be_successful
       expect { member_membership.reload }.to raise_error(ActiveRecord::RecordNotFound)

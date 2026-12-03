@@ -56,6 +56,10 @@ class Membership < ApplicationRecord
 
   validates :user_id, uniqueness: {scope: :group_id}
 
+  # Open sockets keep their stream subscriptions, so the user's connections are
+  # dropped; they reconnect and resubscribe only to groups they still belong to.
+  after_destroy_commit :disconnect_realtime, if: :active?, unless: :destroyed_by_association
+
   # @return [true, false] Whether this Membership is the group's only active
   #   admin (and so must not be demoted or removed).
 
@@ -68,4 +72,10 @@ class Membership < ApplicationRecord
   #   means the member owes the group.
 
   def balance_cents = ledger_entries.sum(:amount_cents)
+
+  private
+
+  def disconnect_realtime
+    ActionCable.server.remote_connections.where(current_user: user).disconnect
+  end
 end

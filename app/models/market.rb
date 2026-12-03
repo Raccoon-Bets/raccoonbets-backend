@@ -10,7 +10,8 @@
 # time-sensitive markets (see {Markets::Resolver}).
 #
 # The creator or a group admin may edit `title`, `description`, and `locks_at`
-# while the market is open; position holders are emailed about edits that follow
+# while the market is open, though `locks_at` can no longer change once it has
+# passed; position holders are emailed about edits that follow
 # their positions ({AdminActionMailer}). Outcomes are immutable once any
 # position exists.
 #
@@ -42,6 +43,9 @@
 # | `resolution_effective_at` | The cutoff a resolution settled as of, when resolved early. |
 
 class Market < ApplicationRecord
+  # The most outcomes a market may have.
+  MAX_OUTCOMES = 20
+
   # How far before `locks_at` the "closing soon" notice fires.
   CLOSING_SOON_WINDOW = 60.minutes
 
@@ -70,20 +74,22 @@ class Market < ApplicationRecord
             presence: true,
             length:   {maximum: 200}
   validate :at_least_two_outcomes
+  validate :at_most_max_outcomes
   validate :outcome_names_unique
   validate :oracle_actively_in_group
   validate :creator_in_group
   validates :locks_at, presence: true, if: :scheduled?
   validate :open_ended_has_no_locks_at, if: :open_ended?
   validate :locks_at_in_future, if: :locks_at_changed?
+  validate :locks_at_not_reopened, if: :locks_at_changed?
 
   # Postponing trading lets the closing-soon notice fire again for the new
   # deadline.
   before_save :clear_closing_soon_notification, if: :locks_at_postponed?
 
   # Schedule the closing-soon notice for its exact moment whenever the lock time
-  # is set or changed. {Notifications::ClosingSoonSweepJob} is the safety net if
-  # a scheduled job is ever lost.
+  # is set or changed to within the sweep horizon. {Notifications::ClosingSoonSweepJob}
+  # schedules later notices as they come into range and restores any that are lost.
   after_commit :schedule_closing_soon_notification, if: :saved_change_to_locks_at?
 
   # @return [true, false] Whether a scheduled market's trading has closed
@@ -114,6 +120,10 @@ class Market < ApplicationRecord
     errors.add(:outcomes, :too_few) if live_outcomes.size < 2
   end
 
+  def at_most_max_outcomes
+    errors.add(:outcomes, :too_many, count: MAX_OUTCOMES) if live_outcomes.size > MAX_OUTCOMES
+  end
+
   def outcome_names_unique
     names = live_outcomes.map(&:name)
     errors.add(:outcomes, :duplicate_names) if names.uniq.size != names.size
@@ -139,6 +149,10 @@ class Market < ApplicationRecord
     errors.add(:locks_at, :must_be_future) if locks_at && !locks_at.future?
   end
 
+  def locks_at_not_reopened
+    errors.add(:locks_at, :already_passed) if locks_at_in_database&.past?
+  end
+
   def open_ended_has_no_locks_at
     errors.add(:locks_at, :not_for_open_ended) if locks_at.present?
   end
@@ -154,6 +168,7 @@ class Market < ApplicationRecord
 
   def schedule_closing_soon_notification
     return unless scheduled? && open? && locks_at&.future?
+    return if locks_at > Notifications::ClosingSoonSweepJob::HORIZON.from_now
 
     Notifications::ClosingSoonNotifyJob.set(wait_until: locks_at - CLOSING_SOON_WINDOW).perform_later(id)
   end

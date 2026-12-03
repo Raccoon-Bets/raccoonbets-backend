@@ -10,6 +10,12 @@ RSpec.describe Market do
       expect(market.errors[:outcomes]).to include("must include at least two outcomes")
     end
 
+    it "allows at most #{Market::MAX_OUTCOMES}" do
+      market = build(:market, outcome_names: (1..(Market::MAX_OUTCOMES + 1)).map(&:to_s))
+      expect(market).not_to be_valid
+      expect(market.errors[:outcomes]).to include("must include at most #{Market::MAX_OUTCOMES} outcomes")
+    end
+
     it "rejects duplicate names" do
       market = build(:market, outcome_names: %w[YES YES])
       expect(market).not_to be_valid
@@ -98,6 +104,11 @@ RSpec.describe Market do
 
     it "schedules nothing for an open-ended market" do
       expect { create(:market, :open_ended, group:) }.
+          not_to have_enqueued_job(Notifications::ClosingSoonNotifyJob)
+    end
+
+    it "leaves notices beyond the sweep horizon to the sweep" do
+      expect { create(:market, group:, locks_at: Notifications::ClosingSoonSweepJob::HORIZON.from_now + 1.day) }.
           not_to have_enqueued_job(Notifications::ClosingSoonNotifyJob)
     end
 

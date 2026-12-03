@@ -47,6 +47,12 @@ Rack::Attack.throttle("push-subscriptions/ip", limit: 20, period: 1.hour) do |re
   req.ip if req.path == "/account/push_subscriptions" && req.post?
 end
 
+# Every market write schedules work and stores rows, so bursts of them from one
+# address are limited.
+Rack::Attack.throttle("market-writes/ip", limit: 60, period: 5.minutes) do |req|
+  req.ip if req.path.match?(%r{\A/groups/[^/]+/markets(/\d+)?(\.\w+)?\z}) && (req.post? || req.patch? || req.put?)
+end
+
 Rack::Attack.throttle("oauth-registration/ip", limit: 20, period: 1.hour) do |req|
   req.ip if req.path == "/oauth/register" && req.post?
 end

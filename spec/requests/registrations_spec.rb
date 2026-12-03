@@ -110,6 +110,16 @@ RSpec.describe "Account" do
         expect(response).to have_http_status(:no_content)
         expect { user.reload }.to raise_error(ActiveRecord::RecordNotFound)
       end
+
+      it "refuses to delete a user with history in a group" do
+        membership = create(:membership, user:)
+        create(:comment, author: membership, market: create(:market, group: membership.group))
+
+        delete "/account", as: :json
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(User.exists?(user.id)).to be(true)
+      end
     end
   end
 end
