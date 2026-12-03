@@ -231,6 +231,18 @@ en:
       button: Verify your account
       ignore: If you didn’t sign up, ignore this email.
       text_intro: "Verify your Raccoon Bets account by visiting:"
+    verify_login_change:
+      subject: Confirm your new Raccoon Bets email
+      heading: Confirm your new Raccoon Bets email
+      intro: "Click the button below to use this address for your Raccoon Bets account:"
+      button: Confirm your new email
+      ignore: If you didn’t request this change, ignore this email.
+      text_intro: "Confirm your new Raccoon Bets email by visiting:"
+    login_changed:
+      subject: Your Raccoon Bets email was changed
+      heading: Your Raccoon Bets email was changed
+      body: "Your Raccoon Bets account now uses %{email} instead of this address."
+      not_you: If you didn’t make this change, someone else may have access to your account.
     reset_password:
       subject: Reset your Raccoon Bets password
       heading: Reset your Raccoon Bets password

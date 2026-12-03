@@ -5,7 +5,7 @@
 class AccountsController < ApplicationController
   before_action :authenticate_user!
 
-  SCALAR_ACCOUNT_KEYS = %i[name email locale venmo_handle paypal_handle cashapp_cashtag].freeze
+  SCALAR_ACCOUNT_KEYS = %i[name locale venmo_handle paypal_handle cashapp_cashtag].freeze
 
   # GET /account
   def show
@@ -53,6 +53,7 @@ class AccountsController < ApplicationController
     {
         name:                     user.name,
         email:                    user.email,
+        has_password:             user.password_hash.present?,
         locale:                   user.locale,
         venmo_handle:             user.venmo_handle,
         paypal_handle:            user.paypal_handle,

@@ -63,16 +63,15 @@ RSpec.describe "Account" do
     context "[authenticated]" do
       before(:each) { sign_in user }
 
-      it "updates a user" do
-        new_email = "updated@example.com"
-        put "/account",
-            params: {user: {name: "Updated Name", email: new_email}},
-            as:     :json
+      it "updates a user but not their email, which must go through verification" do
+        expect do
+          put "/account",
+              params: {user: {name: "Updated Name", email: "updated@example.com"}},
+              as:     :json
+        end.not_to(change { user.reload.email })
         expect(response).to have_http_status(:success)
-        body = response.parsed_body
-        expect(body["name"]).to eq("Updated Name")
-        expect(body["email"]).to eq(new_email)
-        expect(user.reload.email).to eq(new_email)
+        expect(response.parsed_body["name"]).to eq("Updated Name")
+        expect(user.name).to eq("Updated Name")
       end
 
       it "updates payment handles" do
@@ -88,11 +87,11 @@ RSpec.describe "Account" do
 
       it "handles validation errors" do
         put "/account",
-            params: {user: {email: " "}},
+            params: {user: {name: " "}},
             as:     :json
         expect(response).to have_http_status(:unprocessable_content)
         body = response.parsed_body
-        expect(body["errors"]["email"]).to be_present
+        expect(body["errors"]["name"]).to be_present
       end
     end
   end

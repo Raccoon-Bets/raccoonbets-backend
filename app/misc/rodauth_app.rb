@@ -12,7 +12,7 @@ class RodauthApp < Rodauth::Rails::App
 
     enable :login, :logout, :create_account, :close_account,
            :verify_account,
-           :reset_password, :change_password, :change_login,
+           :reset_password, :change_password, :change_login, :verify_login_change,
            :jwt, :jwt_refresh,
            :webauthn, :webauthn_login, :webauthn_autofill,
            :omniauth
@@ -38,7 +38,8 @@ class RodauthApp < Rodauth::Rails::App
     # jwt_refresh_route uses default "jwt-refresh"
     close_account_route nil
     change_password_route nil
-    change_login_route nil
+    change_login_route "change-login"
+    verify_login_change_route "verify-login-change"
     # WebAuthn routes (built-in):
     #   POST /webauthn-setup   — register a passkey (authenticated)
     #   POST /webauthn-login   — passwordless login with passkey
@@ -113,6 +114,9 @@ class RodauthApp < Rodauth::Rails::App
     require_password_confirmation? false
     require_login_confirmation? false
 
+    # A social-only account has no password to confirm with.
+    change_login_requires_password? { has_password? }
+
     # ── JSON API mode ─────────────────────────────────────────────────────
     # Everything is a stateless JSON/JWT endpoint except the OmniAuth routes
     # under /auth, which are browser redirects with no Authorization header.
@@ -154,6 +158,25 @@ class RodauthApp < Rodauth::Rails::App
       token = "#{account_id}#{token_separator}#{token_key}"
       link = "#{frontend}/verify-account?key=#{token}"
       RodauthMailer.verify_account(account[:email], link, account[:locale]).deliver_now
+    end
+
+    # A changed email takes effect only once the link sent to the new address is
+    # confirmed, so an account can't be pointed at an address its owner doesn't
+    # control (which social login would otherwise match on). The SPA's session
+    # may be on a group subdomain, so the link returns to the origin that asked.
+    send_verify_login_change_email do |login|
+      frontend = trusted_frontend_origin.call(request.env["HTTP_ORIGIN"])
+      token_key = convert_email_token_key(verify_login_change_key_value)
+      token = "#{account_id}#{token_separator}#{token_key}"
+      link = "#{frontend}/verify-login-change?key=#{token}"
+      RodauthMailer.verify_login_change(login, link, account[:locale]).deliver_now
+    end
+
+    # The previous address is told once the change takes effect, so an owner
+    # whose session was used to move the account elsewhere finds out.
+    before_verify_login_change { @previous_login = verify_login_change_old_login }
+    after_verify_login_change do
+      RodauthMailer.login_changed(@previous_login, account[:email], account[:locale]).deliver_now
     end
 
     # ── WebAuthn ──────────────────────────────────────────────────────────
@@ -199,8 +222,8 @@ class RodauthApp < Rodauth::Rails::App
     # mints the same JWT access + refresh token pair a password login issues
     # and hands them to the SPA through a redirect fragment, keeping the rest
     # of the app stateless. An identity whose verified email matches an
-    # existing account links to it; otherwise a new, already-verified account
-    # is created (the provider vouches for the email).
+    # existing open account links to it; with no match, a new, already-verified
+    # account is created (the provider vouches for the email).
 
     omniauth_identities_account_id_column :user_id
 
@@ -237,11 +260,18 @@ class RodauthApp < Rodauth::Rails::App
       account[:updated_at] = Time.current
     end
 
-    # Matching an existing *unverified* account verifies it (the provider
-    # confirmed the address); a *closed* account must not be resurrected, so
-    # exclude it and let it fall through to the failure redirect.
-    omniauth_verify_account? do
-      super() && account[account_status_column] == account_unverified_status_value
+    # Only an open account is ever matched by email: an unverified one may have
+    # been registered by someone who doesn't own the address, with a password
+    # they chose, so a social login must not adopt it. (Closed accounts are not
+    # resurrected either.) Both fall through to the failure redirect.
+    omniauth_verify_account? { false }
+
+    # A provider email that is missing or not verified proves nothing about who
+    # owns the address, so it can't match or create an account.
+    before_omniauth_callback_route do
+      if omniauth_email.blank? || omniauth_info["email_verified"] == false
+        redirect omniauth_login_failure_redirect
+      end
     end
 
     # The OmniAuth request phase recorded the SPA origin the flow started on;
@@ -328,6 +358,7 @@ class RodauthApp < Rodauth::Rails::App
         user = User.find(account_id)
         json_response["name"] = user.name
         json_response["email"] = user.email
+        json_response["has_password"] = user.password_hash.present?
         json_response["passkeys"] = user.webauthn_keys.order(:last_use).map do |k|
           {"id" => k.webauthn_id, "label" => k.label, "last_used_at" => k.last_use}
         end

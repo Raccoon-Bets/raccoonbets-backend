@@ -13,6 +13,16 @@ RSpec.describe "Accounts" do
     expect(body["vapid_public_key"]).to eq(Rails.application.credentials.dig(:vapid, :public_key))
   end
 
+  it "reports whether the account has a password" do
+    sign_in user
+    get "/account"
+    expect(response.parsed_body["has_password"]).to be true
+
+    user.update!(password_hash: nil)
+    get "/account"
+    expect(response.parsed_body["has_password"]).to be false
+  end
+
   it "persists sanitized notification preferences" do
     sign_in user
     patch "/account",

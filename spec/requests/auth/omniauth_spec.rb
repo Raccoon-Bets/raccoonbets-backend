@@ -12,11 +12,11 @@ RSpec.describe "OmniAuth social login" do
     OmniAuth.config.mock_auth[:google] = nil
   end
 
-  def mock_google(email:, uid: "google-uid-123", name: "Ada Lovelace")
+  def mock_google(email:, uid: "google-uid-123", name: "Ada Lovelace", **info)
     OmniAuth.config.mock_auth[:google] = OmniAuth::AuthHash.new(
         provider: "google",
         uid:      uid,
-        info:     {email:, name:}
+        info:     {email:, name:, **info}
       )
   end
 
@@ -105,14 +105,25 @@ RSpec.describe "OmniAuth social login" do
       expect(callback_tokens["access_token"]).to be_present
     end
 
-    it "verifies a previously unverified account" do
+    it "refuses to adopt an unverified account" do
       user = create :user, :unverified, email: "pending@example.com"
       mock_google(email: "pending@example.com")
 
-      sign_in_with_google
+      expect { sign_in_with_google }.not_to change(User, :count)
 
-      expect(user.reload.status_id).to eq(2)
-      expect(callback_tokens["access_token"]).to be_present
+      expect(user.reload.status_id).to eq(1)
+      expect(user.identities).to be_empty
+      expect(response.location).to start_with("#{frontend}/oauth/callback#error=failed")
+    end
+
+    it "refuses a provider email that is not verified" do
+      user = create :user, email: "ada@example.com"
+      mock_google(email: "ada@example.com", email_verified: false)
+
+      expect { sign_in_with_google }.not_to change(User, :count)
+
+      expect(user.identities).to be_empty
+      expect(response.location).to start_with("#{frontend}/oauth/callback#error=failed")
     end
   end
 

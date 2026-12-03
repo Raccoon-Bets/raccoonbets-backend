@@ -3,7 +3,18 @@
 require "rails_helper"
 
 RSpec.describe "/password-resets" do
-  let(:user) { create :user }
+  let(:user) { create :user, password: "oldpass1!" }
+
+  def create_refresh_token_for(account)
+    post "/login", params: {login: account.email, password: "oldpass1!"}, as: :json
+    expect(response.parsed_body["refresh_token"]).to be_present
+  end
+
+  def refresh_token_count(account)
+    ActiveRecord::Base.connection.select_value(
+      "SELECT COUNT(*) FROM account_jwt_refresh_keys WHERE user_id = #{account.id.to_i}"
+    )
+  end
 
   describe "POST /password-resets" do
     it "sends a password-reset email" do
@@ -38,6 +49,14 @@ RSpec.describe "/password-resets" do
            as:     :json
       expect(response).to have_http_status(:success)
       expect { user.reload }.to change(user, :password_hash)
+    end
+
+    it "revokes the account's refresh tokens" do
+      create_refresh_token_for user
+
+      expect do
+        post "/reset-password", params: {key: @token, password: "newpass1!"}, as: :json
+      end.to change { refresh_token_count(user) }.from(1).to(0)
     end
 
     it "rejects an invalid token" do

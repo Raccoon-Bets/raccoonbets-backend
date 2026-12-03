@@ -31,6 +31,16 @@ Rack::Attack.throttle("verify-account/ip", limit: 10, period: 1.hour) do |req|
   req.ip if req.path == "/verify-account" && req.post?
 end
 
+# Each email-change request checks the current password and mails an address
+# of the caller's choosing.
+Rack::Attack.throttle("change-login/ip", limit: 10, period: 1.hour) do |req|
+  req.ip if req.path == "/change-login" && req.post?
+end
+
+Rack::Attack.throttle("verify-login-change/ip", limit: 10, period: 1.hour) do |req|
+  req.ip if req.path == "/verify-login-change" && req.post?
+end
+
 # Registering a push subscription happens once per login per device; a flood of
 # them signals an attacker probing scraped endpoints for cross-user takeover.
 Rack::Attack.throttle("push-subscriptions/ip", limit: 20, period: 1.hour) do |req|

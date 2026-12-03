@@ -37,6 +37,22 @@ RSpec.describe RodauthMailer do
     it_behaves_like "a multipart email", "Verify your Raccoon Bets account"
   end
 
+  describe "#verify_login_change" do
+    let(:mail) { described_class.verify_login_change(email, link) }
+
+    it_behaves_like "a multipart email", "Confirm your new Raccoon Bets email"
+  end
+
+  describe "#login_changed" do
+    let(:mail) { described_class.login_changed(email, "new@example.com") }
+
+    it "tells the old address which address replaced it" do
+      expect(mail.to).to eq([email])
+      expect(mail.subject).to eq("Your Raccoon Bets email was changed")
+      expect(mail.parts.map { |part| part.body.decoded }).to all(include("new@example.com"))
+    end
+  end
+
   describe "#reset_password" do
     let(:mail) { described_class.reset_password(email, link) }
 
