@@ -24,6 +24,8 @@ gem "rack-cors"
 gem "redis"
 gem "rodauth-omniauth"
 gem "rodauth-rails"
+# rodauth 2.52.0 webauthn references an undefined DB constant, breaking passkey login
+gem "rodauth", ">= 2.51.0", "!= 2.52.0"
 gem "sequel-activerecord_connection"
 gem "tilt"
 gem "webauthn"
