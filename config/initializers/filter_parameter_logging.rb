@@ -17,3 +17,6 @@ Rails.application.config.filter_parameters += ["keys.auth", "keys.p256dh"]
 # OAuth credentials and assistant arguments can contain private member data.
 Rails.application.config.filter_parameters += %i[code code_verifier code_challenge authorization]
 Rails.application.config.filter_parameters += ["params.arguments"]
+
+# Emailed verification and reset links carry their one-time credential in `key`.
+Rails.application.config.filter_parameters += [/\Akey\z/]
