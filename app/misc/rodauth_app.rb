@@ -42,6 +42,9 @@ class RodauthApp < Rodauth::Rails::App
     logout_route "logout"
     create_account_route "signup"
     verify_account_route "verify-account"
+    # Unverified accounts get a fresh link through the password-reset request,
+    # which is captcha-gated and never reveals whether an account exists.
+    verify_account_resend_route nil
     reset_password_request_route "password-resets"
     reset_password_route "reset-password"
     # jwt_refresh_route uses default "jwt-refresh"
@@ -324,10 +327,6 @@ class RodauthApp < Rodauth::Rails::App
       instance_exec(&require_turnstile) if request.post?
     end
 
-    before_verify_account_resend_route do
-      instance_exec(&require_turnstile) if request.post?
-    end
-
     # ── Account creation ──────────────────────────────────────────────────
 
     before_create_account do
@@ -398,16 +397,28 @@ class RodauthApp < Rodauth::Rails::App
       end
     end
 
+    send_reset_password_link = -> do
+      next if reset_password_email_recently_sent?
+
+      generate_reset_password_key_value
+      transaction do
+        create_reset_password_key
+        send_reset_password_email
+      end
+    end
+
     # Prevent email enumeration on password reset requests.
-    # Always return 204 regardless of whether the email exists.
+    # Always return 204 regardless of whether the email exists. An account
+    # still awaiting verification is sent its verification link instead, where
+    # the inbox owner chooses the password.
     before_reset_password_request_route do
       if request.post?
         instance_exec(&require_turnstile)
-        if (login = param_or_nil(login_param)) && account_from_login(login) && open_account? && !reset_password_email_recently_sent?
-          generate_reset_password_key_value
-          transaction do
-            create_reset_password_key
-            send_reset_password_email
+        if param_or_nil(login_param) && account_from_login(login_param_value)
+          if open_account?
+            instance_exec(&send_reset_password_link)
+          elsif allow_resending_verify_account_email? && !verify_account_email_recently_sent?
+            verify_account_email_resend
           end
         end
         response.status = 204

@@ -148,23 +148,4 @@ RSpec.describe "/verify-account" do
       expect(response.parsed_body["access_token"]).to be_present
     end
   end
-
-  describe "POST /verify-account-resend" do
-    before(:each) do
-      allow(TurnstileVerifier).to receive(:verify).
-          and_return(TurnstileVerifier::Result.new(success?: false, error_codes: %w[invalid-input-response]))
-      allow(Rails).to receive(:env).and_return(ActiveSupport::StringInquirer.new("cypress"))
-    end
-
-    it "requires Turnstile before looking up the account" do
-      create(:user, :unverified, email:)
-      ActionMailer::Base.deliveries.clear
-
-      post "/verify-account-resend", params: {login: email, turnstile_token: "bad"}, as: :json
-
-      expect(response).to have_http_status(:bad_request)
-      expect(response.parsed_body["error"]).to eq("captcha verification failed")
-      expect(ActionMailer::Base.deliveries).to be_empty
-    end
-  end
 end
