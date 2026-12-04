@@ -18,6 +18,15 @@ RSpec.describe "POST /signup with Turnstile" do
       post "/signup", params: params, as: :json
       expect(response).to have_http_status(:success)
     end
+
+    it "stores the email lowercase and refuses the same address in another case" do
+      post "/signup", params: params.merge(login: "TSig@Example.com"), as: :json
+      expect(User.pluck(:email)).to eq(["tsig@example.com"])
+
+      expect do
+        post "/signup", params: params.merge(login: "TSIG@example.com"), as: :json
+      end.not_to change(User, :count)
+    end
   end
 
   context "when Turnstile verification fails" do

@@ -105,6 +105,14 @@ RSpec.describe "OmniAuth social login" do
       expect(callback_tokens["access_token"]).to be_present
     end
 
+    it "matches a provider email regardless of case" do
+      user = create :user, email: "ada@example.com"
+      mock_google(email: "Ada@Example.com")
+
+      expect { sign_in_with_google }.not_to change(User, :count)
+      expect(user.identities.count).to eq(1)
+    end
+
     it "refuses to adopt an unverified account" do
       user = create :user, :unverified, email: "pending@example.com"
       mock_google(email: "pending@example.com")

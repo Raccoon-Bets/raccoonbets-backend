@@ -50,6 +50,20 @@ RSpec.describe "Changing the login email" do
 
       expect(response).to have_http_status(:unprocessable_content)
     end
+
+    it "rejects an address another account uses in a different case" do
+      other = create(:user)
+
+      request_change(login: other.email.upcase, password:)
+
+      expect(response).to have_http_status(:unprocessable_content)
+    end
+
+    it "mails the new address lowercase" do
+      request_change(login: "Fresh@Example.com", password:)
+
+      expect(ActionMailer::Base.deliveries.last.to).to eq(["fresh@example.com"])
+    end
   end
 
   describe "POST /verify-login-change" do

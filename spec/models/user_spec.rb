@@ -3,6 +3,12 @@
 require "rails_helper"
 
 RSpec.describe User do
+  describe "email" do
+    it "is stored stripped and lowercase" do
+      expect(build(:user, email: " Tim@Example.COM ").email).to eq("tim@example.com")
+    end
+  end
+
   describe "venmo_handle" do
     it "accepts valid handles" do
       %w[abcde tim-morgan user_name 0racoons aA9-_zZ].each do |handle|

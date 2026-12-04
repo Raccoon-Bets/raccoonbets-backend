@@ -27,6 +27,15 @@ class RodauthApp < Rodauth::Rails::App
     account_closed_status_value 3
     login_column :email
 
+    # Logins are unique regardless of case, so they are matched and stored
+    # lowercase (the users table's unique index is on lower(email)).
+    normalize_login { |login| super(login).strip.downcase }
+
+    # Provider emails are matched like any other login.
+    auth_class_eval do
+      def omniauth_email = super&.strip&.downcase
+    end
+
     # ── Routes ────────────────────────────────────────────────────────────
 
     login_route "login"
